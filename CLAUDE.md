@@ -204,6 +204,18 @@ the owner changed several things after trying the app (listed under "Decisions")
   stays within one block (title, a run of lines, or a checkbox line).
   `NotesArea` has its own label row with an Edit/Done button (`EditToggle`) and shows the reading
   view unless editing; changing task/step leaves edit mode. Enter continues bullets and checkboxes.
+- **Send to phone** (QR): My Day header phone icon + Lists "..." menu (`appWindow.sendToPhone`,
+  `PhonePopup.qml`, `QrCode.qml` paints segno's matrix, black on white in both themes). The QR is a
+  link to `docs/index.html` on GitHub Pages (`phone.PAGE`); the tasks ride after `#` (never sent
+  to the server). Packing in `core/phone.py`: plain lines (steps start with a tab) -> raw deflate
+  with a preset dictionary (`core/phone_dict.txt` == `docs/dict.txt`, byte for byte, `-text` in
+  .gitattributes; a test checks) -> base-43 in QR alphanumeric characters (5.5 bits each), QR
+  as two segments (link start = byte, data = alphanumeric), error level L. "#1DATA" = one code,
+  "#2i.n.SID.CHUNK" = parts (cycle every 2.5 s; the page collects them in localStorage).
+  `MAX_FRAGMENT` keeps a code at version <= 25. The page has its own inflate (browser
+  DecompressionStream can't take a dictionary). Changing the dictionary breaks old links: bump
+  the format digit instead. Content = `printout.from_tasks` (same as Print). `segno` is in
+  requirements.txt (pure Python).
 - Positive-only guardrails from SPEC.md section 9 still apply (no streaks, overdue, red, guilt copy).
 
 ## Open issue

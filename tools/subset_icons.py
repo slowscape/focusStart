@@ -39,6 +39,7 @@ ICONS = {
     "history": "history", "search": "search", "pin": "pin", "pinOff": "pin_off",
     "bold": "text_bold", "italic": "text_italic", "link": "link", "rule": "line_horizontal_1",
     "bullets": "text_bullet_list_ltr", "checkbox": "checkbox_unchecked",
+    "phone": "phone",                 # Send to phone (QR)
 }
 
 

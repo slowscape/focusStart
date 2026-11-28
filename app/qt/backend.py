@@ -10,7 +10,7 @@ from pathlib import Path
 from PySide6.QtCore import Property, QObject, Qt, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 
-from ..core import dates, history, phrases, printout
+from ..core import dates, history, phone, phrases, printout
 from ..core import notes as md
 from ..core.pomodoro import LIMITS as POMO_LIMITS, Pomodoro, clamp as pomo_clamp
 from ..core.models import TAG_COLORS, Task
@@ -18,6 +18,7 @@ from ..core.service import Service
 from ..core.store import Store
 from .models import HistoryModel, KeyedListModel
 from .pdf import write_pdf
+from . import qr
 from .sound import SoundBank, step_sound, task_sound
 
 log = logging.getLogger(__name__)
@@ -844,6 +845,21 @@ class Backend(QObject):
     def pdfFileName(self, kind: str) -> str:
         heading, _sub, _tasks = self._print_source(kind)
         return printout.filename(heading, self.svc.today().isoformat())
+
+    @Slot(str, result="QVariantMap")
+    def phoneCodes(self, kind: str):
+        """QR codes that put My Day ("myday") or the current list ("list") on a phone:
+        {"heading", "tasks": count, "codes": [{"size", "rows"}]} or {"error": message}."""
+        heading, _sub, tasks = self._print_source(kind)
+        items = [(t.title, t.steps) for t in printout.from_tasks(tasks)]
+        try:
+            codes = qr.matrices(phone.links(heading, items))
+        except ImportError:
+            log.exception("segno missing")
+            return {"error": "QR codes need one more part. Close StepTask and open it with launch.bat to add it."}
+        log.info("phone codes: %d tasks, %d code(s), version %s", len(items), len(codes),
+                 [c["version"] for c in codes])
+        return {"heading": heading, "tasks": len(items), "codes": codes}
 
     @Slot(str, str, result=bool)
     def exportPdf(self, kind: str, file_url: str) -> bool:

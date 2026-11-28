@@ -54,6 +54,11 @@ The first run creates `.venv` and installs PySide6, like on Windows. Data lives 
   above the text does the same. Enter continues a bullet or checkbox list; Enter on an empty item
   ends it. Task and Step Notes switch to editing with their Edit button.
 - **Light/dark:** Settings > Appearance (System, Light or Dark).
+- **Send to phone:** the phone icon on My Day (or "Send to phone" in a list's "..." menu) shows a
+  QR code. Scan it with the phone's camera: a checklist page opens with your tasks and open
+  steps, ticks are remembered on the phone, and it can be added to the home screen. The tasks
+  travel inside the link (after the `#`, which browsers never send anywhere); the page
+  (`docs/`, GitHub Pages) only unpacks them on the phone. One-way: ticks don't come back.
 - **Print:** the printer icon on My Day, or a list's "..." menu, saves a checklist PDF and opens it.
 - **Focus:** click any grey segment in the step bar to work on that step next.
 
@@ -72,6 +77,6 @@ Icons are a trimmed copy of Microsoft's Fluent UI System Icons (MIT, licence in
 `app/assets/fonts/`); rebuild with `tools/subset_icons.py` (needs `fonttools`, see its header).
 
 ## Layout
-- `app/core/`: pure Python, no Qt (models, store, service, dates, progress, history, pomodoro, printout, phrases, notes). Unit-tested.
+- `app/core/`: pure Python, no Qt (models, store, service, dates, progress, history, pomodoro, printout, phrases, notes, phone). Unit-tested.
 - `app/qt/`: thin bridge (backend QObject, keyed list models, sound pool).
 - `app/qml/`: UI (FluentWinUI3 style).

@@ -134,6 +134,7 @@ ApplicationWindow {
         pdfDialog.selectedFile = pdfDialog.currentFolder + "/" + backend.pdfFileName(kind)
         pdfDialog.open()
     }
+    function sendToPhone(kind) { phonePopup.openFor(kind) }
     property var _dateCallback: null
     function pickDate(cb) { _dateCallback = cb; datePopup.open() }
     function newNote() { go("note", { noteId: backend.addNote(), startEditing: true }) }
@@ -383,6 +384,8 @@ ApplicationWindow {
         currentFolder: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
         onAccepted: if (backend.exportPdf(kind, selectedFile.toString())) appWindow.toast("PDF saved", "")
     }
+
+    PhonePopup { id: phonePopup }
 
     DatePopup {
         id: datePopup

@@ -80,7 +80,8 @@ QtObject {
         "link":     ["\uF4E4", 0.500, 0.500],
         "rule":     ["\uF4E0", 0.500, 0.525],
         "bullets":  ["\uECD9", 0.500, 0.526],
-        "checkbox": ["\uF291", 0.500, 0.500]
+        "checkbox": ["\uF291", 0.500, 0.500],
+        "phone":    ["\uF5E0", 0.500, 0.500]
     })
     // [character, ink centre x, ink centre y up from the baseline] per icon (fractions of the em).
     function glyph(name) {

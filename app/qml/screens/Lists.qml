@@ -42,6 +42,7 @@ Item {
                 Menu {
                     id: listMenu
                     MenuItem { text: "Print (save as PDF)…"; onTriggered: appWindow.exportPdf("list") }
+                    MenuItem { text: "Send to phone…"; onTriggered: appWindow.sendToPhone("list") }
                     MenuItem { text: "Rename list…"; onTriggered: nameDialog.openFor("rename") }
                     MenuItem {
                         text: "Delete list…"

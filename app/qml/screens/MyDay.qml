@@ -61,6 +61,11 @@ Item {
                 }
             }
             IconButton {
+                icon_: "phone"; tip: "Send to phone (QR code)"
+                Layout.alignment: Qt.AlignVCenter
+                onClicked: appWindow.sendToPhone("myday")
+            }
+            IconButton {
                 icon_: "print"; tip: "Print (save as PDF)"
                 Layout.alignment: Qt.AlignVCenter
                 onClicked: appWindow.exportPdf("myday")

@@ -4,3 +4,6 @@
 *.sh text eol=lf
 *.command text eol=lf
 *.ttf binary
+# Phone packing dictionary: app and page must use the exact same bytes.
+app/core/phone_dict.txt -text
+docs/dict.txt -text

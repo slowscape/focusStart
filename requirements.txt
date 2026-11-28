@@ -8,3 +8,5 @@
 # 6.9.x doesn't import ICU at all.
 PySide6-Essentials>=6.8,<6.10
 PySide6-Addons>=6.8,<6.10
+# QR codes for "Send to phone" (pure Python, no dependencies).
+segno>=1.6,<2

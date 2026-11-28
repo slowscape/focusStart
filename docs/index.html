@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="StepTask">
+<title>StepTask</title>
+<!--
+  StepTask "Send to phone" page. The tasks arrive packed in the link after "#", which the
+  browser never sends to the server: this page only unpacks them here, on the phone.
+  Packing (see app/core/phone.py): plain lines -> raw deflate with a preset dictionary
+  (dict.txt, the same bytes the app uses) -> base-43 in QR alphanumeric characters.
+  "#1DATA" = one code; "#2i.n.SID.CHUNK" = part i of n. Ticks and the last list are kept in
+  this browser's localStorage. No libraries, no tracking, nothing sent anywhere.
+-->
+<style>
+  :root {
+    --bg: #f3f3f3; --card: #ffffff; --text: #1a1a1a; --sub: rgba(0,0,0,.58);
+    --border: rgba(0,0,0,.08); --green: #0f7b0f; --accent: #0067c0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #202020; --card: #2b2b2b; --text: #ffffff; --sub: rgba(255,255,255,.62);
+            --border: rgba(255,255,255,.08); --green: #6ccb5f; --accent: #60cdff; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.35 "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    -webkit-text-size-adjust: 100%;
+  }
+  main { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 8px 0 2px; font-weight: 600; overflow-wrap: anywhere; }
+  .sub { color: var(--sub); font-size: 14px; margin-bottom: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+          padding: 6px 12px; margin-bottom: 10px; }
+  .row { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; cursor: pointer;
+         -webkit-tap-highlight-color: transparent; user-select: none; }
+  .row.step { padding-left: 4px; font-size: 16px; }
+  .task > .row:first-child .text { font-weight: 600; }
+  .text { flex: 1; overflow-wrap: anywhere; padding-top: 1px; }
+  .check { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--sub);
+           display: grid; place-items: center; margin-top: 1px; transition: background .15s, border-color .15s; }
+  .step .check { width: 20px; height: 20px; margin: 2px 2px 0; }
+  .check svg { width: 70%; height: 70%; opacity: 0; transition: opacity .15s; }
+  .done .check { background: var(--green); border-color: var(--green); }
+  .done .check svg { opacity: 1; }
+  .done .text { color: var(--sub); text-decoration: line-through; }
+  .note { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .note p { margin: 0 0 8px; } .note p:last-child { margin: 0; }
+  .dots { display: flex; gap: 8px; margin-top: 12px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--border); border: 1px solid var(--sub); }
+  .dot.got { background: var(--green); border-color: var(--green); }
+  .all { text-align: center; color: var(--green); font-weight: 600; padding: 12px 0; }
+</style>
+</head>
+<body>
+<main id="app"><p class="sub">Loading…</p></main>
+<script>
+"use strict";
+const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$*+-./:";
+const KEY = "steptask.";
+
+// ------------------------------------------------------------------ storage (may be blocked)
+function load(k) { try { return JSON.parse(localStorage.getItem(KEY + k)); } catch (e) { return null; } }
+function save(k, v) { try { localStorage.setItem(KEY + k, JSON.stringify(v)); } catch (e) {} }
+function drop(k) { try { localStorage.removeItem(KEY + k); } catch (e) {} }
+
+// ------------------------------------------------------------------ base-43 (2 bytes -> 3 chars)
+function b43decode(s) {
+  const v = Array.from(s, c => { const i = ALPHABET.indexOf(c); if (i < 0) throw new Error("bad character"); return i; });
+  const out = [];
+  let i = 0;
+  for (; i + 2 < v.length; i += 3) { const n = v[i] + v[i + 1] * 43 + v[i + 2] * 1849; out.push(n >> 8, n & 255); }
+  if (v.length - i === 2) out.push(v[i] + v[i + 1] * 43);
+  return new Uint8Array(out);
+}
+
+// ------------------------------------------------------------------ raw inflate with a preset dictionary
+// A small canonical-Huffman inflater (after zlib's "puff"). The browser's DecompressionStream
+// can't take a dictionary, so this one starts its output window with the dictionary's bytes.
+const LBASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+const LEXT = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+const DBASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+const DEXT = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+const ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+
+function inflate(data, dict) {
+  let out = new Uint8Array(Math.max(1024, (dict.length + data.length * 8)));
+  out.set(dict);
+  let n = dict.length, pos = 0, buf = 0, cnt = 0;
+  function put(b) {
+    if (n === out.length) { const o = new Uint8Array(out.length * 2); o.set(out); out = o; }
+    out[n++] = b;
+  }
+  function bits(k) {
+    while (cnt < k) { if (pos >= data.length) throw new Error("truncated"); buf |= data[pos++] << cnt; cnt += 8; }
+    const v = buf & ((1 << k) - 1); buf >>>= k; cnt -= k; return v;
+  }
+  function huff(lengths) {
+    const count = new Array(16).fill(0), offs = new Array(16).fill(0), symbol = [];
+    for (const l of lengths) count[l]++;
+    count[0] = 0;
+    for (let l = 1; l < 16; l++) offs[l] = offs[l - 1] + count[l - 1];
+    lengths.forEach((l, s) => { if (l) symbol[offs[l]++] = s; });
+    return { count, symbol };
+  }
+  function decode(h) {
+    let code = 0, first = 0, index = 0;
+    for (let l = 1; l < 16; l++) {
+      code |= bits(1);
+      const c = h.count[l];
+      if (code - c < first) return h.symbol[index + (code - first)];
+      index += c; first += c; first <<= 1; code <<= 1;
+    }
+    throw new Error("bad code");
+  }
+  let fixedL = null, fixedD = null;
+  let last;
+  do {
+    last = bits(1);
+    const type = bits(2);
+    if (type === 0) {
+      buf = 0; cnt = 0;
+      const len = data[pos] | (data[pos + 1] << 8); pos += 4;
+      for (let i = 0; i < len; i++) put(data[pos++]);
+      continue;
+    }
+    let lit, dist;
+    if (type === 1) {
+      if (!fixedL) {
+        const l = []; for (let i = 0; i < 288; i++) l.push(i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8);
+        fixedL = huff(l); fixedD = huff(new Array(30).fill(5));
+      }
+      lit = fixedL; dist = fixedD;
+    } else if (type === 2) {
+      const hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4;
+      const cl = new Array(19).fill(0);
+      for (let i = 0; i < hclen; i++) cl[ORDER[i]] = bits(3);
+      const clh = huff(cl), lens = [];
+      while (lens.length < hlit + hdist) {
+        const sym = decode(clh);
+        if (sym < 16) lens.push(sym);
+        else if (sym === 16) { const p = lens[lens.length - 1]; for (let r = 3 + bits(2); r > 0; r--) lens.push(p); }
+        else if (sym === 17) { for (let r = 3 + bits(3); r > 0; r--) lens.push(0); }
+        else { for (let r = 11 + bits(7); r > 0; r--) lens.push(0); }
+      }
+      lit = huff(lens.slice(0, hlit)); dist = huff(lens.slice(hlit));
+    } else throw new Error("bad block");
+    for (;;) {
+      const sym = decode(lit);
+      if (sym < 256) put(sym);
+      else if (sym === 256) break;
+      else {
+        const s = sym - 257, len = LBASE[s] + bits(LEXT[s]);
+        const d = decode(dist), back = DBASE[d] + bits(DEXT[d]);
+        if (back > n) throw new Error("bad distance");
+        for (let i = 0; i < len; i++) put(out[n - back]);
+      }
+    }
+  } while (!last);
+  return out.slice(dict.length, n);
+}
+
+// ------------------------------------------------------------------ the list
+let DICT = null;
+async function dictionary() {
+  if (!DICT) {
+    const r = await fetch("dict.txt", { cache: "force-cache" });
+    const t = (await r.text()).replace(/\r\n/g, "\n");
+    DICT = new TextEncoder().encode(t);
+  }
+  return DICT;
+}
+
+function parse(text) {
+  const lines = text.split("\n"), tasks = [];
+  for (const line of lines.slice(1)) {
+    if (line.startsWith("\t") && tasks.length) tasks[tasks.length - 1].steps.push(line.slice(1));
+    else tasks.push({ title: line, steps: [] });
+  }
+  return { heading: lines[0], tasks };
+}
+
+function hashOf(s) {   // a short id for a received list, so its ticks are kept apart
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0).toString(36);
+}
+
+async function receive(fragment) {
+  if (fragment.includes("%")) fragment = decodeURIComponent(fragment);
+  if (fragment[0] === "1") return accept(fragment.slice(1));
+  if (fragment[0] === "2") {
+    const [i, n, sid, chunk] = fragment.slice(1).match(/^(\d+)\.(\d+)\.([^.]+)\.(.*)$/).slice(1);
+    const set = load("parts." + sid) || { n: +n, parts: {} };
+    set.parts[i] = chunk;
+    save("parts." + sid, set);
+    if (Object.keys(set.parts).length < set.n) return { waiting: set };
+    drop("parts." + sid);
+    let data = "";
+    for (let k = 1; k <= set.n; k++) data += set.parts[k];
+    return accept(data);
+  }
+  throw new Error("unknown format");
+}
+
+async function accept(data) {
+  const text = new TextDecoder().decode(inflate(b43decode(data), await dictionary()));
+  const list = { text, id: hashOf(text), received: Date.now() };
+  save("current", list);
+  return { list };
+}
+
+// ------------------------------------------------------------------ drawing
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12.5l4 4 8-9"/></svg>';
+const app = document.getElementById("app");
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function showList(list) {
+  const { heading, tasks } = parse(list.text);
+  const ticks = new Set(load("ticks." + list.id) || []);
+  document.title = heading + " · StepTask";
+  app.innerHTML = "";
+  app.append(el("h1", "", heading));
+  const when = new Date(list.received);
+  app.append(el("div", "sub", "From StepTask · " + when.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+                               + ", " + when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
+  const allDone = el("div", "all", "All done. Nice work.");
+  function refresh() {
+    const keys = [];
+    tasks.forEach((t, ti) => { keys.push("t" + ti); });
+    allDone.style.display = tasks.length && keys.every(k => ticks.has(k)) ? "" : "none";
+  }
+  tasks.forEach((t, ti) => {
+    const card = el("div", "card task");
+    function row(text, key, step) {
+      const r = el("div", "row" + (step ? " step" : "") + (ticks.has(key) ? " done" : ""));
+      r.setAttribute("role", "checkbox");
+      r.setAttribute("aria-checked", ticks.has(key));
+      r.tabIndex = 0;
+      const c = el("span", "check"); c.innerHTML = CHECK_SVG;
+      r.append(c, el("span", "text", text));
+      const toggle = () => {
+        if (ticks.has(key)) ticks.delete(key); else ticks.add(key);
+        r.classList.toggle("done", ticks.has(key));
+        r.setAttribute("aria-checked", ticks.has(key));
+        save("ticks." + list.id, [...ticks]);
+        refresh();
+      };
+      r.addEventListener("click", toggle);
+      r.addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(); } });
+      return r;
+    }
+    card.append(row(t.title, "t" + ti, false));
+    t.steps.forEach((s, si) => card.append(row(s, "t" + ti + "s" + si, true)));
+    app.append(card);
+  });
+  if (!tasks.length) app.append(el("div", "note", "Nothing on this list."));
+  app.append(allDone);
+  refresh();
+}
+
+function showWaiting(set) {
+  app.innerHTML = "";
+  app.append(el("h1", "", "Keep scanning"));
+  const got = Object.keys(set.parts).length;
+  app.append(el("div", "sub", "Got " + got + " of " + set.n + " codes. Scan the next code on your computer."));
+  const dots = el("div", "dots");
+  for (let k = 1; k <= set.n; k++) dots.append(el("span", "dot" + (set.parts[k] ? " got" : "")));
+  app.append(dots);
+}
+
+function showNote(title, lines) {
+  app.innerHTML = "";
+  app.append(el("h1", "", title));
+  const n = el("div", "note");
+  lines.forEach(l => n.append(el("p", "", l)));
+  app.append(n);
+}
+
+async function start() {
+  const fragment = location.hash.slice(1);
+  if (fragment) {
+    // Drop the packed text from the address bar, so a bookmark or home-screen icon opens the
+    // saved list instead of re-reading an old one.
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    try {
+      const r = await receive(fragment);
+      if (r.waiting) return showWaiting(r.waiting);
+      return showList(r.list);
+    } catch (e) {
+      return showNote("Couldn't read that code", ["Try scanning it again, a little closer to the screen."]);
+    }
+  }
+  const current = load("current");
+  if (current) return showList(current);
+  showNote("StepTask", ["Open StepTask on your computer and click the phone icon on My Day (or Send to phone in a list's menu), then scan the code with your camera.",
+                        "Your tasks travel inside the link and stay on this phone."]);
+}
+window.addEventListener("hashchange", start);
+start();
+</script>
+</body>
+</html>
