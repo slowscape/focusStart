@@ -55,12 +55,6 @@
   .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--border); border: 1px solid var(--sub); }
   .dot.got { background: var(--green); border-color: var(--green); }
   .all { text-align: center; color: var(--green); font-weight: 600; padding: 12px 0; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
-  .actions button, .actions a { font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 8px; cursor: pointer;
-           border: 1px solid var(--border); background: var(--card); color: var(--text); text-decoration: none; }
-  .actions .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  @media (prefers-color-scheme: dark) { .actions .primary { color: #000; } }
-  .actions .msg { flex-basis: 100%; color: var(--sub); font-size: 14px; }
 </style>
 </head>
 <body>
@@ -274,36 +268,6 @@ function showList(list) {
   if (!tasks.length) app.append(el("div", "note", "Nothing on this list."));
   app.append(allDone);
   refresh();
-  if (tasks.length) app.append(addToApp(list, tasks.length));
-}
-
-// The StepTask web app (./app/, same site, so the same storage) picks these up from
-// "steptask.inbox" and adds them to My Day. A home-screen app on iPhone keeps its own storage,
-// so Copy is there too: paste in the app's Settings > Paste tasks.
-function addToApp(list, count) {
-  const box = el("div", "actions");
-  const body = list.text.split("\n").slice(1).join("\n");
-  const added = () => (load("inbox") || []).some(i => i.id === list.id) || load("added." + list.id);
-  const add = el("button", "primary", added() ? "Added to StepTask app" : "Add to StepTask app");
-  add.type = "button";
-  add.disabled = !!added();
-  const open = el("a", "", "Open the app"); open.href = "./app/";
-  const copy = el("button", "", "Copy"); copy.type = "button";
-  const msg = el("div", "msg", "");
-  add.addEventListener("click", () => {
-    const inbox = (load("inbox") || []).filter(i => i.id !== list.id);
-    inbox.push({ id: list.id, text: body, count });
-    save("inbox", inbox);
-    save("added." + list.id, true);
-    add.textContent = "Added to StepTask app"; add.disabled = true;
-    msg.textContent = "Open the app to add " + (count === 1 ? "this task" : "these " + count + " tasks") + " to My Day.";
-  });
-  copy.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(body); msg.textContent = "Copied. In the app: Settings, Paste tasks."; }
-    catch (e) { msg.textContent = "Couldn't copy here."; }
-  });
-  box.append(add, open, copy, msg);
-  return box;
 }
 
 function showWaiting(set) {
