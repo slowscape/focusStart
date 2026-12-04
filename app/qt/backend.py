@@ -880,8 +880,63 @@ class Backend(QObject):
         QDesktopServices.openUrl(QUrl.fromLocalFile(path))
         return True
 
+    # ================================================================ export / import
+    # The web app (docs/app) reads and writes the same format, so this is how data moves
+    # between the computer and a phone.
+    @staticmethod
+    def _local_path(file_url: str) -> str:
+        return QUrl(file_url).toLocalFile() if "://" in file_url else file_url
+
+    @Slot(str, result=bool)
+    def exportData(self, file_url: str) -> bool:
+        path = self._local_path(file_url)
+        if not path:
+            return False
+        if not path.lower().endswith(".json"):
+            path += ".json"
+        try:
+            self.store.export_to(self.svc.data, Path(path))
+        except Exception:  # noqa: BLE001
+            log.exception("export failed")
+            self._set_notice("Couldn't save the file there. Try another folder.")
+            return False
+        return True
+
+    @Slot(str, result=str)
+    def importData(self, file_url: str) -> str:
+        """Replace everything with the file's data (this computer's window, timer and background
+        settings stay). The current data.json is copied aside first. Returns "" or a message."""
+        path = self._local_path(file_url)
+        if not path:
+            return "No file chosen."
+        try:
+            data = self.store.read_import(Path(path), self.svc.data)
+        except Exception as e:  # noqa: BLE001 - ValueError / SchemaTooNewError carry the message
+            log.warning("import refused: %s", e)
+            return str(e) or "That file isn't StepTask data."
+        self.flush()
+        try:
+            kept = self.store.keep_before_import()
+        except OSError:
+            log.exception("could not keep a copy before import")
+            return "Couldn't keep a copy of the current data, so nothing was changed."
+        log.info("import: %d tasks, %d notes; previous data kept as %s",
+                 len(data.tasks), len(data.notes), kept.name if kept else "-")
+        if self._pomo.running:
+            self.pomoStop()
+        self._focus_task = self._focus_step = ""
+        self.svc.replace_data(data)
+        self._welcome = False
+        self._set_notice("")
+        self._current_list = self.svc.default_list_id()
+        self._apply_appearance()
+        self.settingsChanged.emit()
+        self._mutated()
+        self.flush()
+        return ""
+
     # ================================================================ history
-    historyModel = Property(QObject, lambda self: self._history, constant=True)
+    historyModel =Property(QObject, lambda self: self._history, constant=True)
     historySteps = Property(int, lambda self: self._history_totals[0], notify=historyChanged)
     historyTasks = Property(int, lambda self: self._history_totals[1], notify=historyChanged)
 

@@ -1,3 +1,4 @@
+import QtCore
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -201,6 +202,62 @@ Item {
             RowLayout {
                 RadioButton { text: "Monday"; ButtonGroup.group: wkGroup; checked: backend.weekStarts === "monday"; onClicked: backend.weekStarts = "monday" }
                 RadioButton { text: "Sunday"; ButtonGroup.group: wkGroup; checked: backend.weekStarts === "sunday"; onClicked: backend.weekStarts = "sunday" }
+            }
+
+            // ---------------- moving data to/from the web app (same file format)
+            Label { text: "Move data"; font.weight: Font.DemiBold; Layout.topMargin: Theme.s3 }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.Wrap
+                color: Theme.subtext
+                font.pixelSize: Theme.fontSmall
+                text: "Export saves everything to one file. Import it in the StepTask web app (or on another computer) to carry on there."
+            }
+            RowLayout {
+                Button { text: "Export…"; onClicked: exportDialog.open() }
+                Button { text: "Import…"; onClicked: importDialog.open() }
+            }
+            FileDialog {
+                id: exportDialog
+                title: "Export StepTask data"
+                fileMode: FileDialog.SaveFile
+                defaultSuffix: "json"
+                nameFilters: ["StepTask data (*.json)"]
+                currentFolder: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
+                selectedFile: currentFolder + "/steptask-data.json"
+                onAccepted: if (backend.exportData(selectedFile.toString())) appWindow.toast("Data exported", "")
+            }
+            FileDialog {
+                id: importDialog
+                title: "Import StepTask data"
+                fileMode: FileDialog.OpenFile
+                nameFilters: ["StepTask data (*.json)", "All files (*)"]
+                currentFolder: StandardPaths.standardLocations(StandardPaths.DocumentsLocation)[0]
+                onAccepted: { importConfirm.file = selectedFile.toString(); importConfirm.error = ""; importConfirm.open() }
+            }
+            Dialog {
+                id: importConfirm
+                property string file: ""
+                property string error: ""
+                parent: Overlay.overlay
+                anchors.centerIn: parent
+                width: Math.min(320, appWindow.width - 32)
+                modal: true
+                title: error ? "Couldn't import" : "Replace this computer's data?"
+                standardButtons: error ? Dialog.Ok : (Dialog.Ok | Dialog.Cancel)
+                Label {
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: importConfirm.error
+                          ? importConfirm.error
+                          : "Tasks, lists, tags and notes here are replaced by the file's. A copy of what's here now is kept in the data folder."
+                }
+                onAccepted: {
+                    if (error) return
+                    const msg = backend.importData(file)
+                    if (msg) { error = msg; Qt.callLater(importConfirm.open) }
+                    else appWindow.toast("Data imported", "")
+                }
             }
 
             Label { text: "Data folder"; font.weight: Font.DemiBold; Layout.topMargin: Theme.s3 }

@@ -226,6 +226,34 @@ the owner changed several things after trying the app (listed under "Decisions")
   "+ Step" (`step:<taskId>`); an in-place rename (`InlineText`) is saved when its screen goes away.
 - Positive-only guardrails from SPEC.md section 9 still apply (no streaks, overdue, red, guilt copy).
 
+## Web app (`docs/app/`, GitHub Pages `/focusStart/app/`)
+- Installable PWA, phone first. Owner's choices: data on each device (localStorage, no server, no
+  account), moved by file (Export/Import, same format as `data.json`) or the QR page's "Add to
+  StepTask app". v1 = My Day, Upcoming, Lists, tags, repeat, Completed (N), undo, Notes tab with
+  markdown, History, celebrations. **Not in v1: Focus, Pomodoro** (also no Print, backgrounds).
+  A task's title opens the task page (`editor.js`) instead of Focus.
+- No build step: plain ES modules + vendored htm/Preact standalone (`vendor/preact-htm.js`,
+  licences in `vendor/LICENSES.txt`). Tests: `node --test "docs/app/test/*.test.mjs"` (quoted
+  glob; a directory argument fails). `tests/test_web_parity.py` runs `docs/app/test/roundtrip.mjs`
+  so Python and JS read/write each other's data identically.
+- **`js/core/` mirrors `app/core/`** (one module per Python file; `service.js` = `service.py`).
+  A behaviour change in one core must be made in the other. Records stay plain objects with
+  Python's `extra` keys at top level, so unknown keys survive both ways. Settings the desktop owns
+  (window, pomodoro, background) ride along untouched; a desktop import keeps its own
+  (`Store.DEVICE_SETTINGS`). Imports must have `tasks` and `lists` arrays (any `{}` would wipe).
+- Store: `steptask.data` + daily `steptask.backup.YYYY-MM-DD` (14), import keeps
+  `steptask.before-import` ("Bring back"). Newer schema = read-only.
+- **`sw.js`: bump `VERSION` on every change to any app file** (and add new files to `FILES`),
+  or installed copies keep the old ones. It isn't registered on localhost unless the URL has
+  `?sw`; unregister it after testing or it serves stale files.
+- Phone quirks: iOS opens the keyboard only for focus given during the tap (`keepKeyboard()`
+  focuses a hidden proxy first); inputs are 16 px on coarse pointers (no zoom). Touch reorder =
+  hold 350 ms, then drag (`reorder.js`); mouse = drag past 6 px.
+- QR hand-off: `docs/index.html` writes `steptask.inbox` ([{id, text, count}], steps are tab-indented
+  lines); the app shows "N tasks from your QR code are ready" and adds them to My Day. A Home
+  Screen app on iOS has separate storage, hence Copy + Settings > Paste tasks.
+- Same layout rules as desktop: fits 320 px, no truncated task/step text, positive-only copy.
+
 ## Open issue
 - Owner once saw a task added in Lists also appear in the default list (a real duplicate after
   editing). Not reproduced; data had no duplicates. `addTask` now logs list position/date/tag count

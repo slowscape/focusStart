@@ -108,6 +108,50 @@ class Store:
                               notice=f"Your data file couldn't be read, so a fresh one was started. "
                                      f"The old file was kept as {kept.name}.")
 
+    # ---------- export / import (moving data to and from the web app) ----------
+    # Settings that belong to this computer, not to the data: an import keeps the current ones.
+    DEVICE_SETTINGS = ("window", "pomodoro", "background")
+
+    def export_to(self, data: AppData, path: Path) -> None:
+        """Write the data to another file, in the same format as data.json."""
+        payload = json.dumps(data.to_dict(), ensure_ascii=False, indent=1)
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(payload)
+
+    def read_import(self, path: Path, current: AppData | None = None) -> AppData:
+        """Read a file to import. Raises ValueError (or SchemaTooNewError) with a message for
+        the user. With `current`, this computer's own settings (window, timer, background) stay."""
+        try:
+            with open(path, "r", encoding="utf-8-sig") as f:
+                raw = json.load(f)
+        except json.JSONDecodeError as e:
+            raise ValueError("That file isn't StepTask data (it isn't JSON).") from e
+        except (OSError, UnicodeDecodeError) as e:
+            raise ValueError("That file couldn't be opened.") from e
+        # Any JSON object would load as an empty app; ask for the arrays StepTask always writes.
+        if not isinstance(raw, dict) or not isinstance(raw.get("tasks"), list) or not isinstance(raw.get("lists"), list):
+            raise ValueError("That file isn't StepTask data.")
+        version = raw.get("schema_version", SCHEMA_VERSION)
+        if isinstance(version, int) and version > SCHEMA_VERSION:
+            raise SchemaTooNewError(f"That file uses data format v{version}; this app understands "
+                                    f"v{SCHEMA_VERSION}. Update StepTask to open it.")
+        try:
+            data = AppData.from_dict(raw)
+        except Exception as e:  # noqa: BLE001
+            raise ValueError("That file isn't StepTask data.") from e
+        if current is not None:
+            for key in self.DEVICE_SETTINGS:
+                setattr(data.settings, key, getattr(current.settings, key))
+        return data
+
+    def keep_before_import(self) -> Path | None:
+        """Copy data.json aside (data.before-import-<time>.json) before an import replaces it."""
+        if not self.path.exists():
+            return None
+        target = self.dir / f"data.before-import-{datetime.now().strftime('%Y%m%d-%H%M%S')}.json"
+        shutil.copy2(self.path, target)
+        return target
+
     # ---------- save ----------
     def save(self, data: AppData) -> None:
         self.dir.mkdir(parents=True, exist_ok=True)

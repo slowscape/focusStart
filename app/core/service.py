@@ -60,6 +60,13 @@ class Service:
         self._undo_order: list[str] = []
         self.version = 0
 
+    def replace_data(self, data: AppData) -> None:
+        """Swap in imported data. Undo records point into the old data, so they go."""
+        self.data = data
+        self._undo.clear()
+        self._undo_order.clear()
+        self._changed()
+
     # ---------- basics ----------
     def today(self) -> date:
         return self.clock().date()

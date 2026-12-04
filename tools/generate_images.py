@@ -10,6 +10,7 @@ import zlib
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / "app" / "assets" / "images"
+WEB = Path(__file__).resolve().parents[1] / "docs" / "app" / "icons"
 
 
 def png(path: Path, w: int, h: int, pixel) -> None:
@@ -85,7 +86,28 @@ def icon(x, y, S=256):
     return (0.42, 0.80, 0.37, 1) if i < 2 else (0.45, 0.45, 0.45, 1)
 
 
+def icon_square(x, y, S=512):
+    """Web app icons that fill their square (maskable / Apple touch): the same ring on a dark
+    square, kept inside the middle 80% so any mask shape leaves it whole."""
+    bg = (0.17, 0.17, 0.17, 1)
+    c = icon(x, y, S)
+    if c[3] == 0:
+        return bg
+    return c
+
+
+def web_icons() -> None:
+    png(WEB / "icon-192.png", 192, 192, lambda x, y: icon(x, y, 192))
+    png(WEB / "icon-512.png", 512, 512, lambda x, y: icon(x, y, 512))
+    png(WEB / "maskable-512.png", 512, 512, lambda x, y: icon_square(x, y, 512))
+    png(WEB / "apple-touch-icon.png", 180, 180, lambda x, y: icon_square(x, y, 180))
+
+
 if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["--web"]:      # only the web app's icons (docs/app/icons)
+        web_icons()
+        raise SystemExit(print("wrote", sorted(p.name for p in WEB.glob("*.png"))))
     png(OUT / "p_rect.png", 32, 32, shape(lambda x, y: 6 <= x <= 26 and 11 <= y <= 21))
     png(OUT / "p_strip.png", 32, 32, shape(lambda x, y: 2 <= x <= 30 and 13 <= y <= 19))
     png(OUT / "p_circle.png", 32, 32, shape(lambda x, y: math.hypot(x - 16, y - 16) <= 13))
@@ -93,4 +115,5 @@ if __name__ == "__main__":
     png(OUT / "p_star.png", 32, 32, shape(star))
     png(OUT / "p_dot.png", 16, 16, lambda x, y: (*WHITE, max(0.0, 1 - math.hypot(x - 8, y - 8) / 8) ** 1.5))
     png(OUT / "icon.png", 256, 256, icon)
+    web_icons()
     print("wrote", sorted(p.name for p in OUT.glob("*.png")))

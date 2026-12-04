@@ -93,3 +93,34 @@ def test_unknown_keys_preserved(tmp_path):
     s.save(loaded)
     again = json.loads(s.path.read_text())
     assert again["future_field"] == 1 and again["tasks"][0]["color"] == "blue"
+
+
+def test_export_import_keeps_device_settings(tmp_path):
+    s = Store(tmp_path)
+    here = _data("here")
+    here.settings.window = {"x": 1, "y": 2, "w": 400, "h": 700}
+    here.settings.background = {"enabled": True, "folder": "C:/pics", "interval": 60}
+    s.save(here)
+    other = _data("from the phone")
+    other.tasks[0].extra["future_key"] = 1
+    out = tmp_path / "out.json"
+    s.export_to(other, out)
+    got = s.read_import(out, here)
+    assert got.tasks[0].title == "from the phone"
+    assert got.tasks[0].extra["future_key"] == 1
+    assert got.settings.window == here.settings.window
+    assert got.settings.background == here.settings.background
+    kept = s.keep_before_import()
+    assert kept and json.loads(kept.read_text(encoding="utf-8"))["tasks"][0]["title"] == "here"
+
+
+def test_import_refuses_non_steptask_files(tmp_path):
+    s = Store(tmp_path)
+    for name, text in [("a.json", "not json"), ("b.json", "{}"), ("c.json", "[1, 2]"),
+                       ("d.json", '{"tasks": [], "lists": [], "schema_version": 99}')]:
+        p = tmp_path / name
+        p.write_text(text, encoding="utf-8")
+        with pytest.raises((ValueError, SchemaTooNewError)):
+            s.read_import(p)
+    with pytest.raises(ValueError):
+        s.read_import(tmp_path / "missing.json")
