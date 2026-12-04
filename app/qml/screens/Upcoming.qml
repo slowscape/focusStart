@@ -81,6 +81,7 @@ Item {
         QuickAdd {
             id: quick
             Layout.fillWidth: true
+            draftKey: "upcoming"
             placeholder: "Add for " + screen.addLabel.toLowerCase() + "…"
             chipCheckable: false
             chipText: screen.addLabel + "  ▾"

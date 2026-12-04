@@ -134,6 +134,11 @@ ApplicationWindow {
         pdfDialog.selectedFile = pdfDialog.currentFolder + "/" + backend.pdfFileName(kind)
         pdfDialog.open()
     }
+    // Unfinished typing, kept while you switch tabs (screens are rebuilt on every switch).
+    // In memory only: { key: value }. QuickAdd keys by screen, a card's "+ Step" by task.
+    property var drafts: ({})
+    function draft(key) { return drafts[key] }
+    function setDraft(key, value) { if (value === undefined || value === "") delete drafts[key]; else drafts[key] = value }
     function sendToPhone(kind) { phonePopup.openFor(kind) }
     property var _dateCallback: null
     function pickDate(cb) { _dateCallback = cb; datePopup.open() }

@@ -20,6 +20,10 @@ TextEdit {
     property bool _menu: false
     onActiveFocusChanged: if (!activeFocus && !_menu) deselect()
 
+    // A plain click (no drag, not on a link): for parents that start editing on a click.
+    // A handler on the item itself sees the click before the text takes it.
+    signal tapped()
+    TapHandler { onTapped: if (t.hoveredLink === "") t.tapped() }
     HoverHandler { cursorShape: t.hoveredLink !== "" ? Qt.PointingHandCursor : Qt.IBeamCursor }
     TapHandler {
         acceptedButtons: Qt.RightButton

@@ -43,6 +43,10 @@ Item {
         if (save && t !== "" && t !== it.text) it.committed(t)
     }
 
+    // Switching tabs rebuilds the screen without taking focus first: keep the edit, like
+    // clicking elsewhere does.
+    Component.onDestruction: if (_editing) finish(true)
+
     Label {
         id: label
         width: parent.width

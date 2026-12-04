@@ -13,6 +13,12 @@ ColumnLayout {
     property var blocks: []
     property int fontSize: Theme.fontBody
     signal checkToggled(int line)
+    signal textTapped()                    // a plain click on the text (not a link or checkbox)
+    // For a parent that starts editing on a click: is the pointer on a link / a checkbox?
+    property string hoveredLink: ""
+    // When a checkbox was last pressed (ms): its release may reach the parent's tap first.
+    property real checkPressedAt: 0
+    function onControl() { return hoveredLink !== "" || Date.now() - checkPressedAt < 1500 }
     spacing: 4
 
     Repeater {
@@ -24,7 +30,9 @@ ColumnLayout {
             implicitHeight: modelData.kind === "check" ? checkRow.implicitHeight
                           : modelData.kind === "title" ? titleText.implicitHeight : mdText.implicitHeight
 
-            SelectableText {    // the note's title (first line)
+            SelectableText {
+                onHoveredLinkChanged: view.hoveredLink = hoveredLink
+                onTapped: view.textTapped()    // the note's title (first line)
                 id: titleText
                 visible: blk.modelData.kind === "title"
                 width: parent.width
@@ -33,7 +41,9 @@ ColumnLayout {
                 font.pixelSize: Theme.fontTitle
                 font.weight: Font.DemiBold
             }
-            SelectableText {     // ordinary lines: Qt's markdown
+            SelectableText {
+                onHoveredLinkChanged: view.hoveredLink = hoveredLink
+                onTapped: view.textTapped()     // ordinary lines: Qt's markdown
                 id: mdText
                 visible: blk.modelData.kind === "md"
                 width: parent.width
@@ -52,10 +62,13 @@ ColumnLayout {
                     done: blk.modelData.done === true
                     allowUncheck: true
                     focusPolicy: Qt.NoFocus
+                    onPressed: view.checkPressedAt = Date.now()
                     onToggledOn: view.checkToggled(blk.modelData.line)
                     onToggledOff: view.checkToggled(blk.modelData.line)
                 }
                 SelectableText {
+                onHoveredLinkChanged: view.hoveredLink = hoveredLink
+                onTapped: view.textTapped()
                     Layout.fillWidth: true
                     Layout.alignment: Qt.AlignVCenter
                     text: blk.modelData.kind === "check" ? blk.modelData.markdown : ""

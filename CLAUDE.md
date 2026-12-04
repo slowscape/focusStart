@@ -202,8 +202,13 @@ the owner changed several things after trying the app (listed under "Decisions")
   Reading text is selectable (`SelectableText`: read-only TextEdit, drag/double-click, Ctrl+C,
   right-click Copy / Select all; `persistentSelection` so the menu doesn't clear it). Selection
   stays within one block (title, a run of lines, or a checkbox line).
-  `NotesArea` has its own label row with an Edit/Done button (`EditToggle`) and shows the reading
-  view unless editing; changing task/step leaves edit mode. Enter continues bullets and checkboxes.
+  `NotesArea` (task/step notes) has **no Edit button** (owner): a plain click on the reading view
+  (`SelectableText.tapped` / the box's empty space; not a link or checkbox, see
+  `MarkdownView.onControl`) starts editing; focus leaving (except to the toolbar's link box,
+  `MarkdownToolbar.busy`) or Esc goes back to reading. Changing task/step leaves edit mode. The
+  Notes tab keeps its pencil. While editing a note, the header shows "Saving…" / "Saved ✓"
+  (owner felt unsure whether Back or Done saves: both do, and so does a 400 ms pause).
+  Enter continues bullets and checkboxes.
 - **Send to phone** (QR): My Day header phone icon + Lists "..." menu (`appWindow.sendToPhone`,
   `PhonePopup.qml`, `QrCode.qml` paints segno's matrix, black on white in both themes). The QR is a
   link to `docs/index.html` on GitHub Pages (`phone.PAGE`); the tasks ride after `#` (never sent
@@ -216,6 +221,9 @@ the owner changed several things after trying the app (listed under "Decisions")
   DecompressionStream can't take a dictionary). Changing the dictionary breaks old links: bump
   the format digit instead. Content = `printout.from_tasks` (same as Print). `segno` is in
   requirements.txt (pure Python).
+- Unfinished typing survives tab switches (screens are rebuilt per switch): `appWindow.drafts`
+  (memory only) holds QuickAdd text + chips per screen (`draftKey`) and a card's half-typed
+  "+ Step" (`step:<taskId>`); an in-place rename (`InlineText`) is saved when its screen goes away.
 - Positive-only guardrails from SPEC.md section 9 still apply (no streaks, overdue, red, guilt copy).
 
 ## Open issue

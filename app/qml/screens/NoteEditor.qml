@@ -43,7 +43,7 @@ Item {
 
     Component.onCompleted: if (startEditing) edit()
     Component.onDestruction: { save(); backend.dropNoteIfEmpty(noteId) }
-    Timer { id: saveTimer; interval: 600; onTriggered: screen.save() }
+    Timer { id: saveTimer; interval: 400; onTriggered: screen.save() }
     Connections { target: appWindow; function onFlushEdits() { screen.save() } }
 
     ColumnLayout {
@@ -55,13 +55,25 @@ Item {
             Layout.margins: Theme.s2
             spacing: 0
             IconButton { icon_: "back"; tip: "Back (Esc)"; onClicked: { screen.save(); appWindow.back() } }
-            Label {
+            // Save status, so there's never a doubt: every change saves on its own (a moment
+            // after typing stops, and on Back, Done or closing the window).
+            RowLayout {
                 Layout.fillWidth: true
-                leftPadding: Theme.s1
-                text: screen.info.editedLabel ? "Edited " + screen.info.editedLabel : ""
-                color: Theme.subtext
-                font.pixelSize: Theme.fontSmall
-                wrapMode: Text.Wrap
+                Layout.leftMargin: Theme.s1
+                spacing: 4
+                Icon {
+                    visible: screen.editMode && !screen._dirty
+                    name: "check"; size: 12; color: Theme.success
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: screen.editMode ? (screen._dirty ? "Saving…" : "Saved")
+                                          : (screen.info.editedLabel ? "Edited " + screen.info.editedLabel : "")
+                    color: Theme.subtext
+                    font.pixelSize: Theme.fontSmall
+                    wrapMode: Text.Wrap
+                    Accessible.name: screen.editMode ? (screen._dirty ? "Saving" : "All changes saved") : text
+                }
             }
             IconButton {
                 icon_: "pin"

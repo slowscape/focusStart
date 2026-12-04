@@ -111,6 +111,7 @@ Item {
         QuickAdd {
             id: quick
             Layout.fillWidth: true
+            draftKey: "myday"
             readonly property string whenLabel: screen.addWhen === "" ? "" :
                 (screen.addWhen === "tomorrow" ? "Tomorrow" : backend.dateLabel(screen.addWhen))
             placeholder: screen.addWhen === "" ? "Add a task\u2026  (/ list, # tag)" : "Add for " + (screen.addWhen === "tomorrow" ? "tomorrow" : whenLabel) + "\u2026"

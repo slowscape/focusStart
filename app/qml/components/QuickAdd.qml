@@ -30,6 +30,20 @@ Rectangle {
     property string newListName: ""
     // Chosen tags (sticky): [{id, name, color}], id "" = create on submit.
     property var tags: []
+    // Unfinished text (and its list/tag chips) survives switching tabs: kept in appWindow.drafts.
+    property string draftKey: ""
+    function saveDraft() {
+        if (draftKey === "") return
+        appWindow.setDraft(draftKey, field.text === "" && listName === "" && tags.length === 0 ? undefined
+            : { text: field.text, listId: listId, listName: listName, newListName: newListName, tags: tags })
+    }
+    Component.onCompleted: {
+        var d = draftKey !== "" ? appWindow.draft(draftKey) : undefined
+        if (!d) return
+        listId = d.listId; listName = d.listName; newListName = d.newListName; tags = d.tags
+        field.text = d.text
+    }
+    Component.onDestruction: saveDraft()
     property string submitWhen: ""   // set only during submit(when); read it in onSubmitted
     signal submitted(string text, string listId, string newListName, var tagIds, var newTagNames)
     signal chipClicked()

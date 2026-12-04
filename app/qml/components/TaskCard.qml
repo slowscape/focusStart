@@ -221,6 +221,12 @@ Rectangle {
             onActiveFocusChanged: if (!activeFocus && text.trim() === "") visible = false
             Keys.onShortcutOverride: (e) => { if (e.key === Qt.Key_Escape) e.accepted = true }
             Keys.onEscapePressed: { clear(); visible = false }
+            // A half-typed step survives switching tabs (the card is rebuilt when you come back).
+            Component.onCompleted: {
+                var d = appWindow.draft("step:" + card.itemId)
+                if (d) { text = d; visible = true }
+            }
+            Component.onDestruction: appWindow.setDraft("step:" + card.itemId, visible ? text : undefined)
         }
         Repeater {
             model: card.completedOpen ? card.doneSteps : null

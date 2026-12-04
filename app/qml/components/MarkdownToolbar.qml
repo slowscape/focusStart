@@ -9,6 +9,7 @@ import "../theme"
 RowLayout {
     id: bar
     property Item target: null            // the MarkdownField being edited
+    readonly property bool busy: linkPopup.visible   // the link box has focus; still editing
     spacing: 2
 
     function apply(r) {
@@ -60,6 +61,7 @@ RowLayout {
             if (url === "" || url === "https://") { bar.target.forceActiveFocus(); return }
             bar.apply(backend.mdLink(bar.target.text, selStart, selEnd, url, labelField.text))
         }
+        onClosed: if (bar.target) bar.target.forceActiveFocus()
         y: bar.height + 4
         width: Math.min(300, appWindow.width - 32)
         padding: Theme.s3

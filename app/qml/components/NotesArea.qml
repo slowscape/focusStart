@@ -4,9 +4,10 @@ import QtQuick.Layouts
 import "../theme"
 
 // Notes for a task (stepId empty) or for one step. Used by Focus and the editor.
-// Two modes, switched only by the Edit / Done button beside the label (owner: editing must not
-// be easy to start): reading shows the formatted notes (bold, italic, links, lines, bullets,
-// tickable checkboxes); editing shows the raw text with a small formatting toolbar.
+// Two modes: reading shows the formatted notes (bold, italic, links, lines, bullets, tickable
+// checkboxes); a click on them (not on a checkbox or link) starts editing, which shows the raw
+// text with a small formatting toolbar. Clicking away or Esc goes back to reading. (Owner: no
+// Edit button for task/step notes; the Notes tab keeps its explicit pencil.)
 // Saves shortly after typing stops, and also when focus leaves, the task/step changes,
 // the screen closes, or the window closes. (Saving only on blur lost notes: icon buttons
 // and Done don't take focus, so Back or Skip destroyed the field with unsaved text.)
@@ -67,6 +68,8 @@ Item {
         save()
         editMode = false
     }
+    // Focus left the field: back to reading, unless it went to the toolbar's link box.
+    function _maybeLeave() { if (!area.activeFocus && !bar.busy) editMode = false }
 
     Component.onCompleted: load()
     Component.onDestruction: save()
@@ -94,10 +97,6 @@ Item {
                 font.pixelSize: Theme.fontSmall
                 wrapMode: Text.Wrap
             }
-            EditToggle {
-                editing: root.editMode
-                onClicked: root.editMode ? root.finishEditing() : root.startEditing()
-            }
         }
 
         MarkdownToolbar {
@@ -120,7 +119,7 @@ Item {
                 width: editView.availableWidth
                 placeholderText: root.placeholder
                 onTextChanged: if (!root._loading) { root._dirty = true; saveTimer.restart() }
-                onActiveFocusChanged: if (!activeFocus) root.save()
+                onActiveFocusChanged: if (!activeFocus) { root.save(); Qt.callLater(root._maybeLeave) }
                 onEscaped: { root.finishEditing(); root.escaped() }
             }
         }
@@ -132,7 +131,12 @@ Item {
             Layout.fillHeight: true
             radius: 4
             color: Theme.card
-            border.color: Theme.cardBorder
+            border.color: readHover.hovered ? Theme.track : Theme.cardBorder
+            HoverHandler { id: readHover; cursorShape: Qt.IBeamCursor }
+            // A click anywhere (but a checkbox or a link) starts editing. Dragging still scrolls.
+            TapHandler {
+                onTapped: if (!reading.onControl()) root.startEditing()
+            }
             ScrollView {
                 id: readView
                 anchors.fill: parent
@@ -148,11 +152,12 @@ Item {
                         width: parent.width - area.leftPadding - area.rightPadding
                         blocks: root.editMode ? [] : backend.mdBlocks(area.text, false)
                         onCheckToggled: (line) => backend.toggleNotesCheck(root.taskId, root.stepId, line)
+                        onTextTapped: root.startEditing()
                     }
                     Label {
                         visible: area.text.trim() === ""
                         x: area.leftPadding; y: area.topPadding
-                        text: "No notes"
+                        text: "Click to add notes"
                         color: Theme.subtext
                     }
                 }
